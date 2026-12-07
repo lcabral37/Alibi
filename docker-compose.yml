@@ -1,0 +1,11 @@
+services:
+  alibi:
+    build: .
+    image: alibi:latest
+    container_name: alibi
+    restart: unless-stopped
+    # A single static container needs no private network; the default bridge
+    # also avoids hosts whose firewall blocks newly created Docker networks.
+    network_mode: bridge
+    ports:
+      - "${ALIBI_PORT:-8080}:80"

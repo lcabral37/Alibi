@@ -1,0 +1,11 @@
+{
+  "name": "alibi",
+  "version": "1.0.0",
+  "description": "Alibi — logic deduction mysteries. Installable PWA.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node tools/generate.mjs",
+    "start": "python3 -m http.server 4180 --bind 127.0.0.1 --directory public"
+  }
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 16 84 80">
+  <!-- isometric wooden table: legs, then the top slab with its two front edges -->
+  <ellipse cx="50" cy="86" rx="34" ry="9" fill="#000" opacity=".18"/>
+  <g fill="#6b4529">
+    <path d="M14 47h5v30l-5-2.5z"/>
+    <path d="M81 47h5v28l-5 2.5z"/>
+    <path d="M47.5 66h5v24l-2.5 1.5-2.5-1.5z"/>
+  </g>
+  <path d="M19 47v30l-1-.5V47z" fill="#4e321d"/>
+  <path d="M52.5 66v24l-2.5 1.5V66z" fill="#4e321d"/>
+  <path d="M10 42l40 20v7L10 49z" fill="#8a5b36"/>
+  <path d="M90 42L50 62v7l40-20z" fill="#6f4729"/>
+  <path d="M50 22l40 20-40 20-40-20z" fill="#b5834f"/>
+  <path d="M50 26.5l31 15.5-31 15.5-31-15.5z" fill="none" stroke="#c99862" stroke-width="1.2" opacity=".8"/>
+  <path d="M50 22l40 20" stroke="#d6a46c" stroke-width="1.2" opacity=".7"/>
+</svg>
