@@ -1,4 +1,7 @@
-import { OBJECTS, colName, isBlocked, clueParts, evalClue, murderRule, victimIndex } from './logic.js';
+import { OBJECTS, objectInfo, colName, isBlocked, clueParts, evalClue, murderRule, victimIndex } from './logic.js';
+import { THEMES, SETTING_ICON, roomColor, hashStr } from './themes.js';
+import { build } from './builder.js';
+import { art } from './art.js';
 import { avatar } from './avatars.js';
 
 const KEY = 'alibi:v2';
@@ -11,14 +14,13 @@ const LEVELS = [
   [6, 'Inspector'],
   [7, 'Chief Inspector'],
   [8, 'Master Sleuth'],
+  [9, 'Superintendent'],
+  [10, 'Commissioner'],
 ];
-const SETTING_ICON = {
-  manor: '🏰', train: '🚂', museum: '🏛️', lighthouse: '🌊', lodge: '🏔️', theatre: '🎭',
-  vineyard: '🍷', station: '🧊', circus: '🎪', casino: '🎰', airship: '🎈', academy: '🎓',
-  hotel: '🛎️', liner: '🚢', abbey: '⛪', studio: '🎬',
-};
 
 let PUZZLES = [];
+// daily.html is the second entry point: a new case every day.
+const DAILY = document.body.dataset.mode === 'daily';
 let G = null; // current game
 let installPrompt = null;
 
@@ -99,12 +101,13 @@ function toast(msg, ms = 2800) {
 }
 const token = (puz, p, extra = '') =>
   `<span class="token ${puz.people[p].victim ? 'victim' : ''} ${extra}" style="--pc:var(--p${p})" title="${esc(puz.people[p].name)}">${avatar(puz.people[p])}</span>`;
-const caseLabel = (puz) => (puz.tutorial ? 'Tutorial' : `Case ${puz.id}`);
+const caseLabel = (puz) => (puz.tutorial ? 'Tutorial' : puz.daily ? `Daily · ${fmtDay(puz.daily.date)}` : `Case ${puz.id}`);
 
 // ── routing ──────────────────────────────────────────────────────────
 function route() {
   stopTimer();
   closeModal();
+  if (DAILY) return routeDaily();
   const m = location.hash.match(/^#\/case\/(\d+)/);
   const puz = m && PUZZLES.find((p) => p.id === +m[1]);
   if (puz && !isUnlocked(puz)) {
@@ -117,6 +120,18 @@ function route() {
 }
 
 // ── home ─────────────────────────────────────────────────────────────
+function dailyTeaser() {
+  const n = todayIndex();
+  if (n < 0) return '';
+  const d = dayInfo(n);
+  const done = daySolved(n);
+  return `<a class="daily-teaser" href="daily.html${done ? '' : `#/day/${d.iso}`}">
+    <span class="daily-cal" aria-hidden="true"><small>${fmtDay(d.date, { month: 'short' })}</small>${d.date.getDate()}</span>
+    <span><span class="eyebrow">Daily case</span><b>${esc(d.base.title)}</b><span class="muted"> · ${d.size}×${d.size}${done ? ' · ✓ solved' : ''}</span></span>
+    <span class="daily-go">${done ? 'All days' : 'Play'} →</span>
+  </a>`;
+}
+
 function renderHome() {
   G = null;
   const real = PUZZLES.filter((p) => !p.tutorial);
@@ -161,6 +176,7 @@ function renderHome() {
         <div class="bar"><span style="width:${(100 * solved) / Math.max(1, real.length)}%"></span></div>
         ${next ? `<a class="btn primary" href="#/case/${next.id}">${next.tutorial ? 'Start tutorial' : `Continue: ${caseLabel(next)}`} →</a>` : '<span class="all-done">🏆 Every case closed!</span>'}
       </section>
+      ${dailyTeaser()}
       ${tut.length ? `<section class="group"><h2>Start here</h2><div class="cards">${tut.map(card).join('')}</div></section>` : ''}
       ${LEVELS.map(([n, label]) => {
         const list = real.filter((p) => p.size === n);
@@ -176,6 +192,158 @@ function renderHome() {
       <footer class="foot">
         <p class="muted">Cases in a level unlock one at a time. A new level opens when half of the level before it is solved. Progress is saved on this device.</p>
         <button class="btn ghost danger" data-act="reset-all">Reset all progress</button>
+      </footer>
+    </main>`;
+}
+
+// ── daily cases ──────────────────────────────────────────────────────
+// Day 0 is 1 December 2026; a day opens at local midnight and board size
+// follows the day of the week. public/daily.json (kept by tools/generate.mjs)
+// says which case's story each date uses; newly added cases are scheduled on
+// the coming dates there. A date it doesn't cover gets a random case of the
+// right size, picked from the date so every player gets the same one. Either
+// way the day builds a new floor plan, cast and statements from a seed that
+// includes the date.
+const DAILY_START = new Date(2026, 11, 1);
+let WEEKDAY_SIZE = [8, 4, 5, 5, 6, 6, 7]; // Sunday … Saturday (daily.json can override)
+let SCHEDULE = {}; // date -> case key
+const DAY_MS = 864e5;
+const pad2 = (n) => String(n).padStart(2, '0');
+const dayDate = (n) => new Date(DAILY_START.getFullYear(), DAILY_START.getMonth(), DAILY_START.getDate() + n);
+const isoDate = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const fmtDay = (d, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => d.toLocaleDateString(undefined, opts);
+function todayIndex() {
+  const t = new Date();
+  return Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - DAILY_START) / DAY_MS);
+}
+function dayIndexOf(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Math.round((new Date(y, m - 1, d) - DAILY_START) / DAY_MS);
+}
+// What day n holds, without building the case.
+function dayInfo(n) {
+  const date = dayDate(n), iso = isoDate(date);
+  // a scheduled day takes its size from its case; a random pick from the weekday
+  let base = PUZZLES.find((p) => p.key === SCHEDULE[iso]);
+  const random = !base;
+  const size = random ? WEEKDAY_SIZE[date.getDay()] : base.size;
+  if (random) {
+    const pool = PUZZLES.filter((p) => !p.tutorial && p.size === size);
+    base = pool[hashStr('random day ' + iso) % pool.length];
+  }
+  return { n, date, iso, size, base, random, key: `daily:${iso}` };
+}
+// Scheduled days come pre-built in days.json (loaded on first use); other days
+// are built in a worker so the page doesn't freeze on a big board.
+const dayCache = new Map();
+let boardsReq = null;
+const loadBoards = () => (boardsReq ||= fetch('days.json').then((r) => r.json()).catch(() => ({})));
+function buildInWorker(spec, seed) {
+  return new Promise((resolve, reject) => {
+    let w;
+    try { w = new Worker('js/build-worker.js', { type: 'module' }); } catch { return resolve(build(spec, 0, seed)); }
+    w.onmessage = (e) => { w.terminate(); e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.puz); };
+    w.onerror = () => { w.terminate(); resolve(build(spec, 0, seed)); }; // no module workers: build here
+    w.postMessage({ spec, seed });
+  });
+}
+async function dailyPuzzle(n) {
+  if (!dayCache.has(n)) {
+    const d = dayInfo(n), b = d.base;
+    const seed = `daily ${d.iso} ${b.key}`;
+    const ready = (await loadBoards())[d.iso];
+    let puz;
+    if (ready?.seed === seed) puz = ready;
+    else {
+      const spec = { title: b.title, intro: b.intro, setting: b.setting, size: b.size, rooms: b.rooms.length, victim: b.people.find((p) => p.victim).name };
+      puz = await buildInWorker(spec, seed);
+    }
+    dayCache.set(n, { ...puz, id: d.iso, key: d.key, daily: d });
+  }
+  return dayCache.get(n);
+}
+const daySolved = (n) => !!store.cases[dayInfo(n).key]?.solved;
+// Days solved in a row, ending today (or yesterday while today is still open).
+function streak() {
+  let n = todayIndex();
+  if (!daySolved(n)) n--;
+  let k = 0;
+  while (n >= 0 && daySolved(n)) { k++; n--; }
+  return k;
+}
+
+function routeDaily() {
+  const m = location.hash.match(/^#\/day\/(\d{4}-\d\d-\d\d)/);
+  const n = m ? dayIndexOf(m[1]) : null;
+  if (n === null) renderDaily();
+  else if (n < 0 || n > todayIndex()) {
+    toast(n < 0 ? 'The daily cases start on ' + fmtDay(DAILY_START) + '.' : `That case opens on ${fmtDay(dayDate(n), { weekday: 'long', day: 'numeric', month: 'long' })}.`, 3500);
+    history.replaceState(null, '', '#/');
+    renderDaily();
+  } else {
+    const big = dayInfo(n).size >= 9;
+    app.innerHTML = `<p class="loading">Preparing the case file…${big ? '<br><span class="muted">Big floor plans can take a few seconds.</span>' : ''}</p>`;
+    dailyPuzzle(n)
+      .then((puz) => { if (location.hash === m[0]) openCase(puz); })
+      .catch(() => { app.innerHTML = '<p class="loading">Couldn’t prepare this case. <a href="#/">Back to the days</a></p>'; });
+  }
+  window.scrollTo(0, 0);
+}
+
+function renderDaily() {
+  G = null;
+  const today = todayIndex();
+  const t = dayInfo(Math.max(0, today));
+  const started = today >= 0;
+  const card = (n) => {
+    const d = dayInfo(n);
+    const pr = store.cases[d.key];
+    const open = n <= today;
+    const busy = open && pr && !pr.solved && (pr.at.some((x) => x >= 0) || pr.marks.length);
+    const status = pr?.solved ? `✓ Solved · ${fmt(pr.time)}`
+      : busy ? 'In progress' : `${d.size}×${d.size}${d.random ? ' · 🎲 Random pick' : ''}`;
+    const cls = ['case-card', 'day-card', pr?.solved && 'solved', busy && 'started', !open && 'locked', n === today && 'next'].filter(Boolean).join(' ');
+    const inner = `
+      <span class="case-num day-num"><small>${fmtDay(d.date, { weekday: 'short' })}</small>${d.date.getDate()}</span>
+      <span class="case-title">${esc(d.base.title)}</span>
+      <span class="case-status">${fmtDay(d.date, { month: 'short', day: 'numeric' })} · ${status}</span>
+      <span class="case-icon" aria-hidden="true">${open ? SETTING_ICON[d.base.setting] || '🔎' : '🔒'}</span>`;
+    return open ? `<a class="${cls}" href="#/day/${d.iso}">${inner}</a>` : `<div class="${cls}" aria-disabled="true">${inner}</div>`;
+  };
+  const range = (a, b, step = 1) => { const out = []; for (let n = a; step > 0 ? n <= b : n >= b; n += step) out.push(n); return out; };
+  const upcoming = range(Math.max(0, today + 1), today + 6);
+  const earlier = range(today - 1, 0, -1);
+  const solvedDays = range(0, today).filter(daySolved).length;
+  const s = streak();
+  const todayDone = started && daySolved(today);
+  app.innerHTML = `
+    <header class="top">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" class="logo" width="44" height="44">
+        <div><h1>Alibi Daily</h1><p class="tagline">A new mystery every day</p></div>
+      </div>
+      <div class="top-actions">
+        <a class="btn ghost" href="./">All cases</a>
+        <button class="btn ghost" data-act="help">How to play</button>
+      </div>
+    </header>
+    <main class="home">
+      <section class="progress-card daily-card">
+        <div>
+          <div class="eyebrow">${started ? `Today · ${fmtDay(t.date, { weekday: 'long', day: 'numeric', month: 'long' })}` : `Starts ${fmtDay(DAILY_START, { weekday: 'long', day: 'numeric', month: 'long' })}`}</div>
+          <div class="progress-num"><strong>${esc(t.base.title)}</strong> <span class="muted">${t.size}×${t.size}</span></div>
+        </div>
+        <div class="daily-stats">
+          <span><strong>${s}</strong> day streak${s ? ' 🔥' : ''}</span>
+          <span><strong>${solvedDays}</strong> of ${Math.max(0, today + 1)} days solved</span>
+        </div>
+        ${started ? `<a class="btn primary" href="#/day/${t.iso}">${todayDone ? 'See today’s case ✓' : 'Play today’s case →'}</a>` : ''}
+      </section>
+      ${started ? `<section class="group"><h2>Today</h2><div class="cards">${card(today)}</div></section>` : ''}
+      <section class="group"><h2>Coming up <span class="muted">each opens at midnight</span></h2><div class="cards">${upcoming.map(card).join('')}</div></section>
+      ${earlier.length ? `<section class="group"><h2>Earlier days <span class="muted">${earlier.filter(daySolved).length}/${earlier.length}</span></h2><div class="cards">${earlier.map(card).join('')}</div></section>` : ''}
+      <footer class="foot">
+        <p class="muted">Every day opens a new case at midnight, and past days stay open. Boards grow through the week, from 4×4 on Monday to 10×10 on Sunday.</p>
       </footer>
     </main>`;
 }
@@ -203,7 +371,7 @@ function openCase(puz) {
         <p class="intro">${esc(puz.intro)}</p>
         <div id="banner"></div>
         <div id="coach"></div>
-        <div class="board-wrap" style="--n:${N}"><div class="board" id="board" style="--n:${N}"></div></div>
+        <div class="board-wrap ${themeClass(puz)}" style="--n:${N}"><div class="board" id="board" style="--n:${N}"></div></div>
         <div class="tray" id="tray" aria-label="People"></div>
         <div class="toolbar" id="toolbar">
           <button class="btn" data-act="undo">↶ Undo</button>
@@ -221,7 +389,7 @@ function openCase(puz) {
         <ol class="clues" id="clues"></ol>
         <details class="rules" ${puz.tutorial ? 'open' : ''}>
           <summary>Rules</summary>
-          ${rulesHtml()}
+          ${rulesHtml(puz)}
         </details>
       </aside>
     </main>`;
@@ -252,6 +420,13 @@ function tutorialStep() {
   return puz.tutorial && !prog.solved ? puz.steps[prog.step] : null;
 }
 
+// The furniture drawing for a square: isometric SVG (emoji as a fallback).
+function objHtml(info) {
+  const svg = art(info.skin);
+  if (svg) return `<span class="obj art" aria-hidden="true">${svg}</span>`;
+  return info.icon ? `<span class="obj" aria-hidden="true">${info.icon}</span>` : '';
+}
+
 function drawBoard() {
   const { puz, prog } = G;
   const N = puz.size, at = prog.at, step = tutorialStep();
@@ -271,8 +446,9 @@ function drawBoard() {
       if (c === 0 || puz.grid[i - 1] !== room) walls.push('inset var(--wall-w) 0 0 var(--wall)');
       if (c === N - 1 || puz.grid[i + 1] !== room) walls.push('inset calc(-1 * var(--wall-w)) 0 0 var(--wall)');
       const p = who.get(i);
+      const info = obj && objectInfo(puz, obj);
       const cls = ['cell'];
-      if (obj) cls.push('o-' + obj);
+      if (obj) cls.push('o-' + info.skin);
       if (isBlocked(puz, i)) cls.push('blocked');
       if (p !== undefined) cls.push('occ');
       if (p !== undefined && (rowCount[r] > 1 || colCount[c] > 1)) cls.push('conflict');
@@ -288,8 +464,8 @@ function drawBoard() {
         while (c + run < N && puz.grid[i + run] === room) run++;
         inner += `<span class="room-label" style="--run:${run}">${esc(puz.rooms[room])}</span>`;
       }
-      if (obj && obj !== 'rug') inner += `<span class="obj" aria-hidden="true">${OBJECTS[obj].icon}</span>`;
-      if (obj) inner += `<span class="obj-tip" aria-hidden="true"><b>${OBJECTS[obj].label}</b> · ${OBJECTS[obj].blocks ? 'nobody can stand here' : 'someone can stand here'}</span>`;
+      if (obj) inner += objHtml(info);
+      if (obj) inner += `<span class="obj-tip ${c === 0 ? 'at-left' : c === N - 1 ? 'at-right' : ''}" aria-hidden="true"><b>${info.label}</b> · ${info.blocks ? 'nobody can stand here' : 'someone can stand here'}</span>`;
       if (p !== undefined) {
         const extra = [
           G.sel === p && 'sel',
@@ -302,8 +478,8 @@ function drawBoard() {
       } else if (store.settings.autoX && !prog.solved && !isBlocked(puz, i) && (rowCount[r] || colCount[c])) {
         inner += '<span class="mark auto" aria-hidden="true">×</span>';
       }
-      const label = `${puz.rooms[room]}, ${colName(c)}${r + 1}${obj ? ', ' + OBJECTS[obj].label : ''}${p !== undefined ? ', ' + puz.people[p].name : ''}`;
-      html += `<button class="${cls.join(' ')}" data-i="${i}" style="--room:var(--room-${room % 8});box-shadow:${walls.join(',') || 'none'}" aria-label="${esc(label)}">${inner}</button>`;
+      const label = `${puz.rooms[room]}, ${colName(c)}${r + 1}${obj ? ', ' + info.label : ''}${p !== undefined ? ', ' + puz.people[p].name : ''}`;
+      html += `<button class="${cls.join(' ')}" data-i="${i}" style="--room:${roomColor(puz, room)};box-shadow:${walls.join(',') || 'none'}" aria-label="${esc(label)}">${inner}</button>`;
     }
   }
   document.getElementById('board').innerHTML = html;
@@ -327,7 +503,7 @@ function drawClues() {
   const { puz, prog } = G;
   document.getElementById('clues').innerHTML = puz.clues.map((c, i) => {
     const bad = G.checked && evalClue(c, puz, prog.at) === false;
-    const parts = clueParts(c).map((x) => {
+    const parts = clueParts(c, puz).map((x) => {
       if (typeof x === 'string') return esc(x);
       if ('p' in x) return `<b class="who" style="--pc:var(--p${x.p})"><span class="mini ${puz.people[x.p].victim ? 'victim' : ''}">${avatar(puz.people[x.p])}</span>${esc(puz.people[x.p].name)}</b>`;
       return `<span class="room-ref" data-room="${x.room}" style="--room:var(--room-${x.room % 8})">${esc(puz.rooms[x.room])}</span>`;
@@ -392,7 +568,7 @@ function onCell(i) {
       G.sel = null;
       return changed();
     }
-    if (isBlocked(puz, i)) return toast(`Nobody can stand on a ${OBJECTS[puz.objects[i]].label.toLowerCase()}.`);
+    if (isBlocked(puz, i)) return toast(`Nobody can stand on ${objectInfo(puz, puz.objects[i]).near}.`);
     if (q !== null && prog.locked.includes(q)) return toast(`${puz.people[q].name} is confirmed here.`);
     snapshot();
     if (q !== null) prog.at[q] = -1;
@@ -523,13 +699,15 @@ function win() {
   openCase(puz); // re-render as a closed case
   const m = puz.murderer, v = victimIndex(puz);
   const room = puz.rooms[puz.grid[puz.solution[v]]];
-  const next = nextCase(puz);
-  const opened = PUZZLES.filter((p) => isUnlocked(p) && !wasOpen.has(p));
-  const unlockText = opened.map((p) => {
+  const next = puz.daily ? null : nextCase(puz);
+  const opened = puz.daily ? [] : PUZZLES.filter((p) => isUnlocked(p) && !wasOpen.has(p));
+  const unlockText = puz.daily ? dailyWinText() : opened.map((p) => {
     const first = levelCases(p.size)[0] === p && levelCases(puz.size)[0] !== p && p.size !== puz.size;
     return `<p class="unlock">🔓 ${first ? `${levelLabel(p.size)} level open: ` : ''}${caseLabel(p)} unlocked</p>`;
   }).join('');
-  const nextBtn = next ? `<a class="btn primary" href="#/case/${next.id}">${caseLabel(next)} →</a>` : '';
+  const nextDay = puz.daily ? openDays().find((n) => !daySolved(n)) : undefined;
+  const nextBtn = next ? `<a class="btn primary" href="#/case/${next.id}">${caseLabel(next)} →</a>`
+    : nextDay !== undefined ? `<a class="btn primary" href="#/day/${dayInfo(nextDay).iso}">${fmtDay(dayDate(nextDay))} →</a>` : '';
   showModal(`
     <div class="win">
       <div class="stamp">${puz.tutorial ? 'Training complete' : 'Case closed'}</div>
@@ -540,12 +718,21 @@ function win() {
         ? '<p>That is the whole game. Real cases have bigger floor plans, more people and trickier statements. Tap a square to mark it with × when you rule it out, and use <b>Check</b> if you get stuck.</p>'
         : `<p class="muted">Solved in ${fmt(prog.time)}${prog.hints ? ` · ${prog.hints} hint${prog.hints > 1 ? 's' : ''}` : ' · no hints'}</p>`}
       ${unlockText}
-      ${PUZZLES.every(isSolved) ? '<p class="unlock">🏆 You’ve closed every case!</p>' : ''}
+      ${!puz.daily && PUZZLES.every(isSolved) ? '<p class="unlock">🏆 You’ve closed every case!</p>' : ''}
       <div class="modal-actions">
-        <a class="btn" href="#/">All cases</a>
+        <a class="btn" href="#/">${puz.daily ? 'All days' : 'All cases'}</a>
         ${nextBtn}
       </div>
     </div>`);
+}
+
+// Open days, newest first.
+const openDays = () => Array.from({ length: Math.max(0, todayIndex() + 1) }, (_, i) => todayIndex() - i);
+function dailyWinText() {
+  const s = streak();
+  const left = openDays().filter((n) => !daySolved(n)).length;
+  return (s > 1 ? `<p class="unlock">🔥 ${s}-day streak</p>` : '')
+    + `<p class="muted">${left ? `${left} earlier day${left > 1 ? 's are' : ' is'} still unsolved. ` : ''}Tomorrow’s case opens at midnight.</p>`;
 }
 
 function restart() {
@@ -602,10 +789,22 @@ function closeModal() {
   document.querySelector('.modal')?.remove();
 }
 
-function rulesHtml() {
+const themeClass = (puz) => {
+  const t = THEMES[puz.setting] || {};
+  return `floor-${t.floor || 'wood'} around-${t.around || 'none'}`;
+};
+// Object names as this case shows them (or the defaults outside a case).
+function objNames(puz) {
+  const at = (o) => (puz ? objectInfo(puz, o) : { ...OBJECTS[o], skin: o });
+  return { block: ['table', 'plant', 'shelf'].map(at), free: ['chair', 'bed', 'rug'].map(at) };
+}
+const plural = (label) => (/s$/.test(label) ? label : /ch$|sh$/.test(label) ? label + 'es' : label + 's');
+function rulesHtml(puz) {
+  const { block, free } = objNames(puz);
+  const lc = (o) => o.label.toLowerCase();
   return `<ol class="rule-list">
     <li>Every <b>row</b> and every <b>column</b> holds exactly one person.</li>
-    <li>Nobody stands on a <b>table</b>, <b>plant</b> or <b>bookshelf</b>. Chairs, beds and rugs are fine.</li>
+    <li>Nobody stands on a <b>${lc(block[0])}</b>, <b>${lc(block[1])}</b> or <b>${lc(block[2])}</b>. ${free.map((o, i) => (i ? plural(lc(o)) : plural(o.label))).join(', ').replace(/, ([^,]*)$/, ' and $1')} are fine.</li>
     <li>The <b>murderer</b> is the only person who was in the same room as the victim.</li>
   </ol>
   <ul class="terms">
@@ -621,7 +820,7 @@ function showHelp() {
   showModal(`
     <h2>How to play</h2>
     <p>Someone has been murdered. Use the witness statements to work out where everyone was standing. Once you know that, you know who did it.</p>
-    ${rulesHtml()}
+    ${rulesHtml(G?.puz)}
     <h3>Controls</h3>
     <ul class="terms">
       <li>Tap a <b>person</b>, then a <b>square</b> to place them.</li>
@@ -631,11 +830,10 @@ function showHelp() {
     </ul>
     <h3>Floor plan</h3>
     <div class="legend">
-      <span><i class="lg o-chair">🪑</i>Chair</span><span><i class="lg o-bed">🛏️</i>Bed</span><span><i class="lg o-rug"></i>Rug</span>
-      <span><i class="lg o-table"></i>Table</span><span><i class="lg o-plant">🪴</i>Plant</span><span><i class="lg o-shelf">📚</i>Bookshelf</span>
+      ${(({ block, free }) => [...free, ...block].map((o) => `<span><i class="lg o-${o.skin}">${objHtml(o)}</i>${o.label}</span>`).join(''))(objNames(G?.puz))}
     </div>
     <h3>Cases</h3>
-    <p>Start with the tutorial. Each case unlocks when you solve the one before it.</p>
+    <p>Start with the tutorial. Inside a level, each case unlocks when you solve the one before it. A new level opens once half of the level before it is solved. The <b>Daily case</b> page has a new case every day.</p>
     ${ios ? '<p class="tip">📲 To install: tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>' : ''}
     <div class="modal-actions"><button class="btn primary" data-act="close">Got it</button></div>`);
 }
@@ -713,10 +911,15 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 // ── boot ─────────────────────────────────────────────────────────────
-fetch('puzzles.json')
-  .then((r) => r.json())
-  .then((data) => {
+Promise.all([
+  fetch('puzzles.json').then((r) => r.json()),
+  // without the schedule every day is a random pick, so it's not fatal
+  fetch('daily.json').then((r) => r.json()).catch(() => ({})),
+])
+  .then(([data, daily]) => {
     PUZZLES = data;
+    SCHEDULE = daily.days || {};
+    if (daily.weekdaySize?.length === 7) WEEKDAY_SIZE = daily.weekdaySize;
     migrate();
     window.addEventListener('hashchange', route);
     route();

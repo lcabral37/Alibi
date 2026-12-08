@@ -1,13 +1,15 @@
 // Offline support: every file the game needs is cached on install.
-const CACHE = 'alibi-v9'; // bump when the file list changes
+const CACHE = 'alibi-v13'; // bump when the file list changes
 const FILES = [
   './',
   './index.html',
-  './style.css', './img/table.svg',
+  './style.css',
   './js/app.js',
   './js/logic.js',
-  './js/avatars.js',
+  './js/avatars.js', './js/art.js', './js/themes.js', './js/builder.js', './js/deduce.js', './js/build-worker.js', './daily.html',
   './puzzles.json',
+  './daily.json',
+  './days.json',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-192.png',

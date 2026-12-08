@@ -1,24 +1,9 @@
 // Story data for the case files. The generator builds the floor plan, the
 // placement and the clues; this file only supplies names and flavour.
 
-export const SETTINGS = {
-  manor: ['Library', 'Study', 'Parlour', 'Kitchen', 'Conservatory', 'Ballroom', 'Pantry', 'Gallery', 'Billiard Room'],
-  train: ['Dining Car', 'Sleeper', 'Lounge Car', 'Baggage Car', 'Observation Deck', 'Galley', 'Cabin', 'Smoking Car'],
-  museum: ['Atrium', 'East Wing', 'Archive', 'Gift Shop', 'Curator\'s Office', 'Restoration Lab', 'Sculpture Hall', 'Café'],
-  lighthouse: ['Lantern Room', 'Keeper\'s Quarters', 'Boathouse', 'Storeroom', 'Radio Room', 'Galley', 'Watch Room', 'Pier Shed'],
-  lodge: ['Lounge', 'Sauna', 'Ski Room', 'Bar', 'Bunkroom', 'Kitchen', 'Fireside Nook', 'Boot Room'],
-  theatre: ['Stage', 'Wings', 'Dressing Room', 'Lobby', 'Box Office', 'Orchestra Pit', 'Prop Room', 'Balcony'],
-  vineyard: ['Cellar', 'Tasting Room', 'Press House', 'Terrace', 'Barrel Room', 'Office', 'Herb Garden', 'Kitchen'],
-  station: ['Lab', 'Mess Hall', 'Bunks', 'Comms Room', 'Garage', 'Greenhouse', 'Gym', 'Store'],
-};
-
-export const NAMES = [
-  'Ada', 'Basil', 'Celeste', 'Dorian', 'Edith', 'Felix', 'Greta', 'Horace', 'Ines', 'Jasper',
-  'Kiri', 'Leopold', 'Mabel', 'Nikolai', 'Odette', 'Percy', 'Quentin', 'Rosalind', 'Silas',
-  'Tamsin', 'Ulric', 'Vera', 'Wendell', 'Yusuf', 'Zelda', 'Agnes', 'Bruno', 'Cora', 'Dmitri',
-  'Elsa', 'Fenwick', 'Gus', 'Hazel', 'Ivo', 'Juno', 'Lionel', 'Margo', 'Nell', 'Otis',
-  'Priya', 'Rufus', 'Sol', 'Tobias', 'Wren',
-];
+// Room names and the name pool live in public/js/themes.js, shared with the
+// browser (the daily cases are generated there).
+export { SETTINGS, NAMES } from '../public/js/themes.js';
 
 // size = board size = number of people; rooms = number of rooms.
 export const CASES = [
@@ -81,17 +66,7 @@ export const CASES = [
     intro: 'The sun would not rise for three months. Dr. Nakamura would not see it at all.' },
 ];
 
-// More settings for the extra cases.
-Object.assign(SETTINGS, {
-  circus: ['Big Top', 'Ring', 'Menagerie', 'Clown Alley', 'Ticket Booth', 'Trapeze Rig', 'Wagon', 'Costume Tent'],
-  casino: ['Card Room', 'Roulette Hall', 'Vault', 'Cocktail Bar', 'Cashier', 'VIP Lounge', 'Kitchen', 'Rooftop'],
-  airship: ['Bridge', 'Gondola', 'Engine Room', 'Promenade', 'Cabin', 'Galley', 'Map Room', 'Cargo Hold'],
-  hotel: ['Lobby', 'Suite', 'Ballroom', 'Laundry', 'Kitchen', 'Bar', 'Roof Garden', 'Concierge Desk'],
-  liner: ['Promenade Deck', 'Grand Salon', 'Engine Room', 'Purser\'s Office', 'Stateroom', 'Galley', 'Pool Deck', 'Chart Room'],
-  abbey: ['Chapel', 'Cloister', 'Scriptorium', 'Refectory', 'Cellar', 'Herb Garden', 'Bell Tower', 'Dormitory'],
-  studio: ['Sound Stage', 'Dressing Room', 'Editing Suite', 'Canteen', 'Props Store', 'Producer\'s Office', 'Backlot', 'Makeup Room'],
-  academy: ['Lecture Hall', 'Laboratory', 'Library', 'Dormitory', 'Refectory', 'Chapel', 'Observatory', 'Greenhouse'],
-});
+
 
 // Extra cases. The generator sorts all cases by board size (stable), so
 // these slot in after the original cases of the same size.
@@ -166,8 +141,8 @@ export const EXTRA_CASES = [
 
   { title: 'The Penthouse', setting: 'hotel', size: 7, rooms: 5, victim: 'Mr. Vandermeer',
     intro: 'The penthouse had one lift and one key. Mr. Vandermeer had the key.' },
-  { title: 'Fog Horn', setting: 'liner', size: 7, rooms: 6, victim: 'Dr. Lindqvist',
-    intro: 'The fog horn sounded every minute through the night. It drowned out everything else.' },
+  { title: 'Lifeboat Drill', setting: 'liner', size: 7, rooms: 6, victim: 'Dr. Lindqvist',
+    intro: 'Everyone mustered on deck for the lifeboat drill. When the roll was called, Dr. Lindqvist didn’t answer.' },
   { title: 'The Relic', setting: 'abbey', size: 7, rooms: 5, victim: 'Father Dominic',
     intro: 'Pilgrims came from far away to see the relic. Father Dominic was the only one who knew it was fake.' },
   { title: 'Box Office Poison', setting: 'studio', size: 7, rooms: 6, victim: 'Mr. Goldfarb',
@@ -181,6 +156,70 @@ export const EXTRA_CASES = [
     intro: 'Night prayers ended and the abbey went quiet. In the morning the prior’s cell was empty.' },
   { title: 'That’s a Wrap', setting: 'studio', size: 8, rooms: 7, victim: 'Mr. Delacroix',
     intro: 'The last day of shooting. The director’s chair was still warm when they found it empty.' },
+];
+
+// Cases for the outdoor and seafaring settings, which have their own furniture
+// (palm trees, rocks, hammocks, deck chairs…).
+export const THEMED_CASES = [
+  { title: 'Low Tide', setting: 'beach', size: 4, rooms: 3, victim: 'Mr. Pickering',
+    intro: 'Mr. Pickering went for his usual dip at low tide. The lifeguard found his towel, but not him.' },
+  { title: 'Feeding Time', setting: 'zoo', size: 4, rooms: 3, victim: 'Keeper Doyle',
+    intro: 'The penguins were fed on time as always. Keeper Doyle, who fed them, was found an hour later.' },
+  { title: 'The Idol’s Eye', setting: 'jungle', size: 4, rooms: 3, victim: 'Professor Quill',
+    intro: 'Professor Quill found the golden idol on the first day of the expedition. By nightfall he had lost it — and more.' },
+
+  { title: 'Monkey Business', setting: 'zoo', size: 5, rooms: 4, victim: 'Director Hale',
+    intro: 'The zoo director planned to sell the monkeys to a private collector. He never signed the papers.' },
+  { title: 'Mirage', setting: 'desert', size: 5, rooms: 4, victim: 'Dr. Farouk',
+    intro: 'Dr. Farouk said the tomb was just beyond the next dune. The team found him at the old well instead.' },
+  { title: 'Weighing Anchor', setting: 'yacht', size: 5, rooms: 4, victim: 'Mr. Castellane',
+    intro: 'The yacht left harbour at sunset with six aboard. It anchored in the bay at midnight with five.' },
+
+  { title: 'Sandcastles', setting: 'beach', size: 6, rooms: 5, victim: 'Mayor Prendergast',
+    intro: 'The mayor came to judge the sandcastle contest. The winning entry had an unexpected addition.' },
+  { title: 'The Buried Tomb', setting: 'desert', size: 6, rooms: 5, victim: 'Lady Carrow',
+    intro: 'Lady Carrow paid for the dig and wanted the gold for herself. The desert had other plans.' },
+  { title: 'River of Teeth', setting: 'jungle', size: 6, rooms: 4, victim: 'Captain Ruiz',
+    intro: 'Captain Ruiz knew every bend of the river. Someone made sure he took the wrong one.' },
+
+  { title: 'Night at the Aviary', setting: 'zoo', size: 7, rooms: 5, victim: 'Dr. Okonkwo',
+    intro: 'The parrots in the aviary started screaming at midnight. By morning, the vet was silent.' },
+  { title: 'Regatta', setting: 'yacht', size: 7, rooms: 6, victim: 'Commodore Blythe',
+    intro: 'The commodore had won the regatta eleven years running. He wasn’t allowed a twelfth.' },
+  { title: 'Lost City', setting: 'jungle', size: 7, rooms: 5, victim: 'Miss Ashdown',
+    intro: 'Miss Ashdown was the first to read the temple’s inscription. It was the last thing she read.' },
+
+  { title: 'Riptide', setting: 'beach', size: 8, rooms: 6, victim: 'Mr. Thorne',
+    intro: 'The red flags were up all afternoon. Mr. Thorne ignored them — or someone helped him ignore them.' },
+  { title: 'Sandstorm', setting: 'desert', size: 8, rooms: 7, victim: 'Sheikh Al-Rashid',
+    intro: 'The sandstorm blew for six hours and nobody could leave the camp. When it cleared, the sheikh’s tent was empty.' },
+  { title: 'Black Pearl', setting: 'yacht', size: 8, rooms: 7, victim: 'Madame Leclerc',
+    intro: 'Madame Leclerc wore the black pearl to dinner. The pearl went missing at dessert, and so did she.' },
+];
+
+// The biggest boards: 9×9 (Superintendent) and 10×10 (Commissioner).
+export const BIG_CASES = [
+  { title: 'The Masquerade', setting: 'manor', size: 9, rooms: 7, victim: 'Lord Wetherby',
+    intro: 'Every guest at the masked ball hid their face. One of them hid a great deal more.' },
+  { title: 'Orient Express Delay', setting: 'train', size: 9, rooms: 7, victim: 'Count Orlov',
+    intro: 'Snow stopped the train in the mountains for a whole night. By morning, the count had stopped too.' },
+  { title: 'The Stolen Sapphire', setting: 'museum', size: 9, rooms: 7, victim: 'Professor Hartigan',
+    intro: 'The museum’s sapphire went on show at seven. At nine the glass case was empty and the professor lay beside it.' },
+  { title: 'Safari Sunset', setting: 'zoo', size: 9, rooms: 7, victim: 'Lady Pemberly',
+    intro: 'Lady Pemberly paid for the new safari park. She never saw the opening day.' },
+  { title: 'Ghost Ship', setting: 'yacht', size: 9, rooms: 7, victim: 'Captain Vance',
+    intro: 'The yacht was found drifting at dawn, every light still on. Only the captain was aboard, and he wasn’t breathing.' },
+
+  { title: 'The Last Act', setting: 'theatre', size: 10, rooms: 8, victim: 'Sir Lancelot Grey',
+    intro: 'The great actor took his final bow on closing night. The curtain came down, and he never got up.' },
+  { title: 'Jackpot', setting: 'casino', size: 10, rooms: 8, victim: 'Mr. Fortunato',
+    intro: 'The slot machine paid out the biggest jackpot in the casino’s history. The winner didn’t live to collect it.' },
+  { title: 'Valley of the Kings', setting: 'desert', size: 10, rooms: 8, victim: 'Lord Ashby',
+    intro: 'Lord Ashby opened the tomb that the legends said must stay closed. By sunrise the curse had a new name on it.' },
+  { title: 'Temple of Echoes', setting: 'jungle', size: 10, rooms: 8, victim: 'Dr. Ellery',
+    intro: 'In the temple, every whisper echoes forever. Nobody heard what happened to Dr. Ellery.' },
+  { title: 'The Grand Tour', setting: 'liner', size: 10, rooms: 8, victim: 'Baroness Vogel',
+    intro: 'Ten passengers dined at the captain’s table on the last night of the voyage. Nine came to breakfast.' },
 ];
 
 // A hand-made 3×3 introduction with coach steps. Cells are row-major:

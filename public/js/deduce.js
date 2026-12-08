@@ -6,7 +6,7 @@
 // level 2: + one-step "what if": put X on a cell, eliminate, and if that
 //          leads to a contradiction, X can't be there.
 
-import { UNARY, isBlocked, unaryHolds, evalClue, victimIndex } from '../public/js/logic.js';
+import { UNARY, isBlocked, unaryHolds, evalClue, victimIndex } from './logic.js';
 
 const PAIR = new Set(['same', 'diff', 'left', 'above', 'diag']);
 

@@ -1,3 +1,5 @@
+import { THEMES, SKINS } from './themes.js';
+
 // Shared game logic: used by the app (clue checking, clue text) and by
 // tools/generate.mjs (solver + clue text when building puzzles).
 //
@@ -21,6 +23,13 @@ export const OBJECTS = {
   plant: { blocks: true, icon: '🪴', label: 'Plant', near: 'a potted plant' },
   shelf: { blocks: true, icon: '📚', label: 'Bookshelf', near: 'a bookshelf' },
 };
+
+// The object as this case's setting shows it (a palm tree instead of a potted
+// plant on the beach). The rules only ever use the base object.
+export function objectInfo(puz, o) {
+  const skin = THEMES[puz.setting]?.skins?.[o];
+  return skin ? { ...OBJECTS[o], ...SKINS[skin], skin } : { ...OBJECTS[o], skin: o };
+}
 
 export const UNARY = new Set(['room', 'notroom', 'on', 'near', 'row', 'col', 'edge']);
 
@@ -149,16 +158,16 @@ export function solve(puz, clues, limit = 2) {
   return { count, solution };
 }
 
-const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 // Clue as a list of parts: plain strings, { p } for a person, { room } for a room.
-export function clueParts(c) {
+export function clueParts(c, puz) {
   const P = (p) => ({ p }), Rm = (room) => ({ room });
   switch (c.t) {
     case 'room': return [P(c.p), ' was in the ', Rm(c.r), '.'];
     case 'notroom': return [P(c.p), ' was not in the ', Rm(c.r), '.'];
-    case 'on': return [P(c.p), ` was ${OBJECTS[c.o].on}.`];
-    case 'near': return [P(c.p), ` was right next to ${OBJECTS[c.o].near}.`];
+    case 'on': return [P(c.p), ` was ${objectInfo(puz, c.o).on}.`];
+    case 'near': return [P(c.p), ` was right next to ${objectInfo(puz, c.o).near}.`];
     case 'row': return [P(c.p), ` was somewhere in row ${c.n + 1}.`];
     case 'col': return [P(c.p), ` was somewhere in column ${colName(c.n)}.`];
     case 'edge': return [P(c.p), ' was standing against an outer wall.'];
@@ -175,7 +184,7 @@ export function clueParts(c) {
 }
 
 export function clueText(c, puz) {
-  return clueParts(c)
+  return clueParts(c, puz)
     .map((x) => (typeof x === 'string' ? x : 'p' in x ? puz.people[x.p].name : puz.rooms[x.room]))
     .join('');
 }
