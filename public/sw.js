@@ -1,5 +1,5 @@
 // Offline support: every file the game needs is cached on install.
-const CACHE = 'alibi-v13'; // bump when the file list changes
+const CACHE = 'alibi-v14'; // bump when the file list changes
 const FILES = [
   './',
   './index.html',

@@ -156,7 +156,12 @@ button { font: inherit; color: inherit; }
 }
 
 /* ── board ───────────────────────────────────────────────── */
-.board-wrap { container-type: inline-size; width: 100%; max-width: min(620px, calc(var(--n) * 92px + 20px), calc(100dvh - 210px)); min-width: 260px; margin: 0 auto; }
+/* Fits the whole game on tall screens. On short ones (a phone held sideways) it may
+   instead fill the screen height, so the squares don't shrink to nothing. */
+.board-wrap {
+  container-type: inline-size; width: 100%; min-width: 260px; margin: 0 auto;
+  max-width: min(620px, calc(var(--n) * 92px + 20px), max(100dvh - 210px, min(100dvh - 24px, 360px)));
+}
 .board {
   --lab: 18px;
   display: grid;
@@ -348,12 +353,13 @@ button { font: inherit; color: inherit; }
   .brand h1 { font-size: 24px; }
   .top-actions .btn { padding: 0 10px; font-size: 14px; }
   .game-top h1 { font-size: 19px; }
-  .board { --lab: 14px; }
-  .lab { font-size: 9.5px; }
+  .board { --lab: 12px; }
+  .lab { font-size: 9px; }
   .chip { padding-right: 9px; gap: 5px; }
   .chip-name { font-size: 13px; }
   .token { width: 28px; height: 28px; font-size: 14px; }
-  .board-wrap { max-width: none; }
+  /* on phones the board runs nearly edge to edge: 4px from the screen sides, a thin surround */
+  .board-wrap { max-width: none; width: calc(100% + 24px); margin-inline: -12px; }
   .notes { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -423,6 +429,7 @@ button { font: inherit; color: inherit; }
 }
 
 .board-wrap[class*='around-']:not(.around-none) { padding: 12px; border-radius: 16px; }
+@media (max-width: 520px) { .board-wrap[class*='around-']:not(.around-none) { padding: 6px; border-radius: 10px; } }
 .around-water {
   background:
     radial-gradient(ellipse 14px 4px at 30% 40%, rgb(255 255 255 / 0.35) 40%, transparent 70%) 0 0 / 46px 26px,
